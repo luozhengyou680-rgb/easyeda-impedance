@@ -155,6 +155,46 @@ def _cmd_si(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# 材料与损耗
+# ---------------------------------------------------------------------------
+
+
+def _cmd_materials(args) -> int:
+    from .materials import CATEGORY_LABEL, MATERIALS, advise, by_category, get
+
+    if args.show:
+        m = get(args.show)
+        payload = {"material": m.as_dict()}
+        if args.freq:
+            payload["advice"] = advise(args.show, args.freq).as_dict()
+        _print_json(payload)
+        return 0
+
+    items = by_category(args.category) if args.category else list(MATERIALS)
+    _print_json(
+        {
+            "count": len(items),
+            "categories": CATEGORY_LABEL,
+            "materials": [m.as_dict() for m in items],
+        }
+    )
+    return 0
+
+
+def _cmd_loss(args) -> int:
+    from .loss import loss_breakdown
+
+    b = loss_breakdown(
+        args.z0, args.w, args.eeff, args.df, args.freq, args.roughness
+    )
+    payload = b.as_dict()
+    if args.length:
+        payload["at_length"] = b.at_length(args.length)
+    _print_json(payload)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # 叠层库
 # ---------------------------------------------------------------------------
 
@@ -412,6 +452,22 @@ def build_parser() -> argparse.ArgumentParser:
     si.add_argument("--er", type=float, required=True)
     si.add_argument("--freq", type=float, default=1.0, help="频率 GHz，默认 1")
     si.set_defaults(func=_cmd_si)
+
+    mat = sub.add_parser("materials", help="板材参数库：列出或查看某种材料")
+    mat.add_argument("--show", help="材料 key，如 ro4350b")
+    mat.add_argument("--category", choices=["fr4", "modified", "hydrocarbon", "ptfe", "bt"])
+    mat.add_argument("--freq", type=float, help="给出该频率下的选材建议（GHz）")
+    mat.set_defaults(func=_cmd_materials)
+
+    ls = sub.add_parser("loss", help="损耗估算：导体 + 介质 + 粗糙度")
+    ls.add_argument("--z0", type=float, required=True)
+    ls.add_argument("--w", type=float, required=True, help="线宽 mm")
+    ls.add_argument("--eeff", type=float, required=True, help="有效介电常数")
+    ls.add_argument("--df", type=float, required=True, help="介质损耗角正切")
+    ls.add_argument("--freq", type=float, default=1.0, help="频率 GHz")
+    ls.add_argument("--roughness", default="std", help="std/vlp/hvlp/smooth 或 RMS μm")
+    ls.add_argument("--length", type=float, help="走线长度 mm，附带总衰减")
+    ls.set_defaults(func=_cmd_loss)
 
     st = sub.add_parser("stackup", help="叠层库：列出或查看结构")
     st.add_argument("action", choices=["list", "show"])

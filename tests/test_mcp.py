@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 PASS, FAIL = "  PASS", "  FAIL"
 failures: list[str] = []
@@ -116,9 +117,11 @@ def main() -> int:
         r = c.send("tools/call", {"name": "stackup_list", "arguments": {}})
         text = r["result"]["content"][0]["text"]
         data = json.loads(text)
+        from imp.stackup import ALL_STACKUPS
+
         check(
-            "stackup_list 返回 7 套叠层",
-            len(data) == 7,
+            "stackup_list 返回全部叠层（与库内数量一致）",
+            len(data) == len(ALL_STACKUPS),
             f"count={len(data)} 首项={data[0]['code'] if data else 'n/a'}",
         )
 
