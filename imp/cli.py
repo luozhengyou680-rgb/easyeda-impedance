@@ -169,6 +169,91 @@ def _cmd_plan(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# EDA 联动
+# ---------------------------------------------------------------------------
+
+
+def _cmd_eda(args) -> int:
+    from .eda import EdaBridge, EdaCallError, EdaUnavailable
+
+    try:
+        bridge = EdaBridge()
+    except EdaUnavailable as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
+
+    try:
+        if args.action == "health":
+            _print_json(bridge.health())
+            return 0
+
+        if args.action == "projects":
+            rows = bridge.list_projects()
+            _print_json({"count": len(rows), "projects": rows})
+            return 0
+
+        if args.action == "profile":
+            prof = bridge.profile()
+            _print_json(prof.as_dict())
+            return 0
+
+        # plan：用工程真实层数去匹配叠层库，而不是让用户手填
+        prof = bridge.profile()
+        if prof.copper_layer_count <= 0:
+            print("当前工程读不到铜层，请先打开一个 PCB 文档。", file=sys.stderr)
+            return 2
+        plans = plan_single_ended(
+            args.target,
+            layer_count=prof.copper_layer_count,
+            structure=args.structure,
+            w_min=args.w_min,
+            w_max=args.w_max,
+            top_n=args.top,
+        )
+        report = render_report(
+            args.target,
+            plans,
+            args.w_min,
+            args.w_max,
+            prof.copper_layer_count,
+            args.structure,
+            title=f"{prof.project_name or '未命名工程'} · {args.target:.0f}Ω 叠层规划",
+        )
+        header = [
+            f"> 工程：**{prof.project_name or '未命名'}**",
+            f"> 读到铜层：**{prof.copper_layer_count}** 层"
+            f"（{', '.join(l['name'] for l in prof.copper_layers)}）",
+            f"> 工程内物理叠层：**{'有' if prof.has_physical_stackup else '无'}**"
+            + ("" if prof.has_physical_stackup else "（介质厚度/Er/铜厚不可得，改用内置叠层库）"),
+            "",
+        ]
+        body = "\n".join(header) + "\n" + report
+        if args.report:
+            out = Path(args.report)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(body, encoding="utf-8")
+            print(f"报告已写入 {out}")
+        if args.json:
+            _print_json(
+                {
+                    "project": prof.as_dict(),
+                    "summary": summarize(plans),
+                    "plans": [p.as_dict() for p in plans],
+                }
+            )
+        else:
+            print(body)
+        return 0 if any(p.feasible for p in plans) else 2
+
+    except EdaUnavailable as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
+    except EdaCallError as exc:
+        print(f"EDA 内执行失败: {exc}", file=sys.stderr)
+        return 1
+
+
+# ---------------------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -235,6 +320,17 @@ def build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--report", help="把 Markdown 报告写到此路径")
     pl.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown")
     pl.set_defaults(func=_cmd_plan)
+
+    ed = sub.add_parser("eda", help="直接读正在运行的嘉立创EDA 工程（需先启动桥接）")
+    ed.add_argument("action", choices=["health", "projects", "profile", "plan"])
+    ed.add_argument("--target", type=float, help="action=plan 时的目标阻抗 Ω")
+    ed.add_argument("--structure", choices=["any", "microstrip", "stripline"], default="any")
+    ed.add_argument("--w-min", type=float, default=0.10)
+    ed.add_argument("--w-max", type=float, default=3.00)
+    ed.add_argument("--top", type=int, default=5)
+    ed.add_argument("--report", help="action=plan 时把报告写到此路径")
+    ed.add_argument("--json", action="store_true")
+    ed.set_defaults(func=_cmd_eda)
 
     return p
 
