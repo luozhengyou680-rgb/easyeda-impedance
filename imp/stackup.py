@@ -116,51 +116,111 @@ def _four_layer(pp_mat: str, pp_t: float, core_t: float, code: str, note: str = 
     return Stackup(code=code, layers=layers, finished_thickness_mm=round(finished, 3), note=note)
 
 
+def _from_spec(code: str, top_pp: list[tuple[str, float]], core_t: float,
+               bot_pp: list[tuple[str, float]] | None = None,
+               note: str = "") -> Stackup:
+    """按嘉立创原表的串法生成四层叠层。
+
+    原表里有些方案上下不对称（如 JLC04161H-7628A：上面 7628+1080，下面 1080+7628），
+    所以不能用一个"对称"生成器糊过去，必须显式列出上下半固化片顺序。
+    bot_pp 为 None 时表示与 top_pp 对称。
+    """
+    bot = bot_pp if bot_pp is not None else list(reversed(top_pp))
+    layers: list[Layer] = [_C()]
+    for mat, th in top_pp:
+        layers.append(Layer("prepreg", f"PP {mat}", th, PREPREG_ER[mat]))
+    layers.append(_C_INNER())
+    layers.append(Layer("core", "芯板 H/HOZ", core_t, CORE_ER))
+    layers.append(_C_INNER())
+    for mat, th in bot:
+        layers.append(Layer("prepreg", f"PP {mat}", th, PREPREG_ER[mat]))
+    layers.append(_C())
+    total = sum(x.thickness_mm for x in layers)
+    return Stackup(code=code, layers=tuple(layers), finished_thickness_mm=round(total, 3), note=note)
+
+
+# 四层板：逐条对应 JLCPCB 阻抗叠层页上的编号（抓取日期 2026-12-10）
 STACKUPS_4L: tuple[Stackup, ...] = (
-    _four_layer("7628", 0.21040, 1.065, "JLC04161H-7628", "通用推荐，1.6mm 四层首选"),
-    _four_layer("3313", 0.09940, 1.265, "JLC04161H-3313", "介质更薄，适合做低阻抗或细线"),
-    _four_layer("1080", 0.07640, 1.265, "JLC04161H-1080", "介质最薄，阻抗偏低，线宽需求宽"),
-    _four_layer("2116", 0.11640, 1.265, "JLC04161H-2116", "介质厚度介于 3313 与 7628 之间"),
+    _from_spec("JLC04161H-7628", [("7628", 0.21040)], 1.065, note="通用推荐，1.6mm 四层首选"),
+    _from_spec("JLC04161H-3313", [("3313", 0.09940)], 1.265, note="介质更薄，适合低阻抗或细线"),
+    _from_spec("JLC04161H-1080", [("1080", 0.07640)], 1.265, note="介质最薄，阻抗偏低"),
+    _from_spec("JLC04161H-2116", [("2116", 0.11640)], 1.265, note="介质厚度介于 3313 与 7628 之间"),
+    _from_spec("JLC04161H-7628A",
+               [("7628", 0.218), ("1080", 0.07640)], 0.865,
+               note="上下不对称：外层厚 7628 + 内层 1080"),
+    _from_spec("JLC04161H-3313A",
+               [("3313", 0.107), ("3313", 0.09940)], 1.065,
+               note="双 3313，总厚约 1.56mm"),
+    _from_spec("JLC04161H-1080A",
+               [("1080", 0.084), ("1080", 0.07640)], 1.065,
+               note="双 1080，最薄介质组合"),
+    _from_spec("JLC04161H-2116A",
+               [("2116", 0.124), ("7628", 0.218), ("2116", 0.11640)], 0.6,
+               note="三层半固化片，芯板薄，适合高阻抗"),
+    _from_spec("JLC04161H-2116B",
+               [("2116", 0.124), ("7628", 0.21040)], 0.865,
+               note="2116 + 7628 组合"),
+    _from_spec("JLC04161H-2116C",
+               [("2116", 0.124), ("1080", 0.07640)], 1.065,
+               note="2116 + 1080 组合"),
+    _from_spec("JLC04161H-2116D",
+               [("2116", 0.124), ("7628", 0.21040)], 0.7,
+               note="芯板 0.7mm，中等厚度"),
+    _from_spec("JLC04161H-2116E",
+               [("2116", 0.124), ("2116", 0.11640)], 0.865,
+               note="双 2116"),
+    _from_spec("JLC04161H-7628B",
+               [("7628", 0.218), ("7628", 0.218), ("2116", 0.11640)], 0.4,
+               note="芯板 0.4mm + 三层半固化片，总厚约 1.6mm"),
+    _from_spec("JLC04161H-7628C",
+               [("7628", 0.218), ("7628", 0.218), ("7628", 0.21040)], 0.15,
+               note="芯板极薄 0.15mm，靠半固化片堆厚度"),
+    _from_spec("JLC04161H-7628E",
+               [("7628", 0.218), ("7628", 0.21040)], 0.6,
+               note="双 7628 + 0.6mm 芯板"),
+    _from_spec("JLC04161H-7628F",
+               [("7628", 0.218), ("7628", 0.218), ("7628", 0.21040)], 0.25,
+               note="芯板 0.25mm"),
+    _from_spec("JLC04161H-7628G",
+               [("7628", 0.218), ("7628", 0.218), ("1080", 0.07640)], 0.5,
+               note="7628×2 + 1080 + 0.5mm 芯板"),
+    _from_spec("JLC04161H-1080B",
+               [("1080", 0.084), ("1080", 0.084), ("1080", 0.07640)], 1.065,
+               note="三层 1080，介质最薄且芯板厚"),
 )
 
 
-# ---------------------------------------------------------------------------
-# 六层板（JLC06161H 系列）
-# ---------------------------------------------------------------------------
-
-
-def _six_layer(
-    pp_outer: str,
-    pp_outer_t: float,
-    core_t: float,
-    pp_mid: str,
-    pp_mid_t: float,
-    code: str,
-    note: str = "",
-) -> Stackup:
-    """六层板通用串法：C / PP / C / Core / C / PP / C / Core / C / PP / C。"""
-    layers = (
-        _C(),
-        Layer("prepreg", f"PP {pp_outer}", pp_outer_t, PREPREG_ER[pp_outer]),
-        _C_INNER(),
-        Layer("core", "芯板 H/HOZ", core_t, CORE_ER),
-        _C_INNER(),
-        Layer("prepreg", f"PP {pp_mid}", pp_mid_t, PREPREG_ER[pp_mid]),
-        _C_INNER(),
-        Layer("core", "芯板 H/HOZ", core_t, CORE_ER),
-        _C_INNER(),
-        Layer("prepreg", f"PP {pp_outer}", pp_outer_t, PREPREG_ER[pp_outer]),
-        _C(),
-    )
-    finished = sum(x.thickness_mm for x in layers)
-    return Stackup(code=code, layers=layers, finished_thickness_mm=round(finished, 3), note=note)
+def _six(code: str, outer: list[tuple[str, float]], core_t: float,
+         mid: list[tuple[str, float]], note: str = "") -> Stackup:
+    """六层板：C / outerPP / C / Core / C / midPP / C / Core / C / outerPP / C。"""
+    layers: list[Layer] = [_C()]
+    for mat, th in outer:
+        layers.append(Layer("prepreg", f"PP {mat}", th, PREPREG_ER[mat]))
+    layers.append(_C_INNER())
+    layers.append(Layer("core", "芯板 H/HOZ", core_t, CORE_ER))
+    layers.append(_C_INNER())
+    for mat, th in mid:
+        layers.append(Layer("prepreg", f"PP {mat}", th, PREPREG_ER[mat]))
+    layers.append(_C_INNER())
+    layers.append(Layer("core", "芯板 H/HOZ", core_t, CORE_ER))
+    layers.append(_C_INNER())
+    for mat, th in reversed(outer):
+        layers.append(Layer("prepreg", f"PP {mat}", th, PREPREG_ER[mat]))
+    layers.append(_C())
+    total = sum(x.thickness_mm for x in layers)
+    return Stackup(code=code, layers=tuple(layers), finished_thickness_mm=round(total, 3), note=note)
 
 
 STACKUPS_6L: tuple[Stackup, ...] = (
-    _six_layer("3313", 0.09940, 0.55, "2116", 0.1088, "JLC06161H-3313", "六层通用，介质较薄"),
-    _six_layer("7628", 0.21040, 0.40, "7628", 0.2028, "JLC06161H-7628", "外层介质厚，外层阻抗偏高"),
-    _six_layer("1080", 0.07640, 0.55, "7628", 0.21040, "JLC06161H-1080", "外层最薄，内层厚"),
+    _six("JLC06161H-3313", [("3313", 0.09940)], 0.55, [("2116", 0.1088)], "六层通用，介质较薄"),
+    _six("JLC06161H-7628", [("7628", 0.21040)], 0.40, [("7628", 0.2028)], "外层介质厚，外层阻抗偏高"),
+    _six("JLC06161H-1080", [("1080", 0.07640)], 0.55, [("7628", 0.21040)], "外层最薄，内层厚"),
+    _six("JLC06161H-7628D", [("7628", 0.218), ("7628", 0.21040)], 0.20,
+         [("7628", 0.20280)], "芯板极薄 0.2mm，外层双层半固化片"),
+    _six("JLC06161H-2116A", [("2116", 0.11640)], 0.13,
+         [("2116", 0.11640)], "芯板 0.13mm，适合高阻抗与薄板"),
 )
+
 
 ALL_STACKUPS: tuple[Stackup, ...] = STACKUPS_4L + STACKUPS_6L
 

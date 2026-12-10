@@ -166,7 +166,9 @@ def main() -> int:
         "（来源 lceda 叠层表 PDF，2026-12-10）"
     )
     jlc_w = 0.3493
-    ours = t1[0].width_mm if t1 else None
+    # 锚点只对 7628 这套叠层成立，因此直接按该叠层参数反解，
+    # 不能拿"排名第一的方案"去比（排名会随叠层库扩充而变）。
+    ours = solve_width_microstrip(50.0, h=0.2104, t=0.035, er=4.4).width_mm
     if ours:
         dev = (ours - jlc_w) / jlc_w * 100
         check(
