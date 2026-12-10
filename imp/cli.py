@@ -197,6 +197,26 @@ def _cmd_eda(args) -> int:
             _print_json(prof.as_dict())
             return 0
 
+        if args.action == "rules":
+            from .eda_write import snapshot_net_rules
+
+            path, rules = snapshot_net_rules(bridge, args.out or "out")
+            _print_json(
+                {
+                    "snapshot": str(path),
+                    "rule_count": len(rules),
+                    "sample": rules[:3],
+                }
+            )
+            return 0
+
+        if args.action == "verify-write":
+            from .eda_write import verify_write_channel
+
+            chk = verify_write_channel(bridge, args.out or "out")
+            _print_json(chk.as_dict())
+            return 0 if chk.roundtrip_identical else 2
+
         # plan：用工程真实层数去匹配叠层库，而不是让用户手填
         prof = bridge.profile()
         if prof.copper_layer_count <= 0:
@@ -322,13 +342,14 @@ def build_parser() -> argparse.ArgumentParser:
     pl.set_defaults(func=_cmd_plan)
 
     ed = sub.add_parser("eda", help="直接读正在运行的嘉立创EDA 工程（需先启动桥接）")
-    ed.add_argument("action", choices=["health", "projects", "profile", "plan"])
+    ed.add_argument("action", choices=["health", "projects", "profile", "rules", "verify-write", "plan"])
     ed.add_argument("--target", type=float, help="action=plan 时的目标阻抗 Ω")
     ed.add_argument("--structure", choices=["any", "microstrip", "stripline"], default="any")
     ed.add_argument("--w-min", type=float, default=0.10)
     ed.add_argument("--w-max", type=float, default=3.00)
     ed.add_argument("--top", type=int, default=5)
     ed.add_argument("--report", help="action=plan 时把报告写到此路径")
+    ed.add_argument("--out", help="规则快照输出目录，默认 out")
     ed.add_argument("--json", action="store_true")
     ed.set_defaults(func=_cmd_eda)
 

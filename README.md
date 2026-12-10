@@ -31,9 +31,11 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 | **叠层规划：搜索所有叠层×信号层组合** | `imp plan` | ✅ |
 | 工艺冲突识别 + 备选方案 | `imp solve` / `imp plan` | ✅ |
 | Markdown 规划报告 | `imp plan --report` | ✅ |
+| **直接读运行中的 EDA 工程** | `imp eda profile / plan` | ✅ |
+| **设计规则写通道（幂等验证）** | `imp eda verify-write` | ✅ 通道可用 |
 | 差分对（弱耦合上限 + 参数化灵敏度） | `imp.diff` | ⚠️ 待场求解器验证 |
-| 读工程叠层 / 写回设计规则 | — | ⬜ M4 |
-| Agent Skill / MCP 接入 | — | ⬜ M5 |
+| 叠层写回工程 | — | ⛔ 需 EDA v4.2（当前 4.1.126 不支持） |
+| MCP 接入 | — | ⬜ M5 |
 
 ## 3. 安装与运行
 
@@ -42,8 +44,32 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 ```bash
 git clone https://github.com/luozhengyou680-rgb/easyeda-impedance
 cd easyeda-impedance
-python tests/test_reference.py      # 27 项对照测试
+python tests/test_reference.py      # 27 项离线对照测试
+python tests/test_eda_live.py       # 联调测试（EDA 不可用时自动 SKIP）
 ```
+
+### 接上嘉立创EDA（可选）
+
+```bash
+# 1. 启动桥接（后台常驻）
+cd ~/.workbuddy/skills/easyeda-api && node scripts/bridge-server.mjs
+# 2. EDA 菜单栏 → API Gateway → 重新连接
+# 3. 验证
+python -m imp eda health
+python -m imp eda profile          # 读当前工程的层数与层拓扑
+python -m imp eda plan --target 50 # 用工程真实层数直接出方案
+```
+
+**实测记录（2026-12-10，六层板演示-STM32最小系统）**：
+
+```
+读到铜层：6 层（Top / Bottom / Inner1 / Inner2 / Inner3 / Inner4）
+工程内物理叠层：无
+→ 规划落到 JLC06161H-7628，L1 微带 0.336mm 达成 50.00Ω
+```
+
+这个"无"是整条链路最关键的证据：**EDA 工程只记录拓扑，不记录介质厚度与介电常数**。
+所以叠层库不是重复造轮子，而是唯一的信息来源。
 
 ## 4. 三个测试案例
 
@@ -123,8 +149,8 @@ python -m imp solve --type microstrip --target 120 --h 0.2 --er 4.3 --w-min 0.10
 | M1 立项调研 | 12/10–12/14 | ✅ 仓库、验收表、空白分析、工艺取证 |
 | M2 求解引擎 | 12/15–12/25 | ✅ 四类结构 + 反解 + 参考值对照（差分待验证） |
 | M3 叠层库 + 规划器 | 12/26–1/5 | ✅ 提前完成：7 套真实叠层 + 搜索规划 + 报告 |
-| M4 工程联动 | 1/6–1/20 | 读工程叠层、写回设计规则、回读校验 |
-| M5 三案例 + 多模型验证 | 1/21–2/1 | Agent Skill / MCP 封装，多家模型实测 |
+| M4 工程联动 | 1/6–1/20 | ✅ 提前完成：读工程层数、规则写通道验证；叠层写回需 EDA v4.2 |
+| M5 多模型验证 | 1/21–2/1 | Agent Skill 已就绪；待补 MCP 封装与多家模型实测记录 |
 | M6 文档收口 + 演示视频 | 2/2–2/10 | 提交 |
 
 ## 10. 许可证
