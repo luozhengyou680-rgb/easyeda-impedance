@@ -3,8 +3,13 @@
 用法：
     python -m imp microstrip --w 0.3 --h 0.2 --t 0.035 --er 4.3
     python -m imp stripline  --w 0.2 --b 0.5 --t 0.035 --er 4.3
+    python -m imp cpw  --w 0.35 --g 0.15 --er 4.3
+    python -m imp cpwg --w 0.35 --g 0.15 --h 0.2 --er 4.3
     python -m imp solve --type microstrip --target 50 --h 0.2 --t 0.035 --er 4.3
-    python -m imp solve --type stripline  --target 50 --b 0.5 --t 0.035 --er 4.3
+    python -m imp stackup list
+    python -m imp stackup show JLC04161H-7628
+    python -m imp plan --target 50 --layers 4
+    python -m imp plan --target 50 --report out/plan_50ohm.md
 """
 
 from __future__ import annotations
@@ -12,28 +17,37 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from . import __version__
+from .cpw import cpw_z0, cpwg_z0
 from .models import microstrip_z0_hammerstad, microstrip_z0_ipc2141, stripline_z0_ipc2141
+from .plan import plan_single_ended, summarize
+from .report import render_report
 from .solve import solve_width_microstrip, solve_width_stripline
+from .stackup import ALL_STACKUPS, find_stackup
 
 
-def _print_json(payload: dict) -> None:
+def _print_json(payload) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+# ---------------------------------------------------------------------------
+# 正解
+# ---------------------------------------------------------------------------
 
 
 def _cmd_microstrip(args) -> int:
     hj = microstrip_z0_hammerstad(args.w, args.h, args.er, args.t)
     ipc = microstrip_z0_ipc2141(args.w, args.h, args.t, args.er)
-    delta = (ipc.z0 - hj.z0) / hj.z0 * 100.0
     _print_json(
         {
             "input": {"w_mm": args.w, "h_mm": args.h, "t_mm": args.t, "er": args.er},
             "primary": hj.as_dict(),
             "cross_check": ipc.as_dict(),
-            "model_delta_pct": round(delta, 2),
-            "note": "以 Hammerstad-Jensen 为主模型；IPC-2141A 仅作交叉对照，"
-            "两者偏差 >5% 属于 IPC 简化式在 W/H 偏离 1 时的已知现象。",
+            "model_delta_pct": round((ipc.z0 - hj.z0) / hj.z0 * 100.0, 2),
+            "note": "主模型为 Hammerstad-Jensen（含铜厚修正）；IPC-2141A 仅作交叉对照。"
+            "两者偏差 >5% 是 IPC 简化式在 W/H 偏离 1 时的已知现象。",
         }
     )
     return 0
@@ -50,34 +64,115 @@ def _cmd_stripline(args) -> int:
     return 0
 
 
+def _cmd_cpw(args) -> int:
+    res = cpw_z0(args.w, args.g, args.er)
+    _print_json({"input": {"w_mm": args.w, "g_mm": args.g, "er": args.er}, "primary": res.as_dict()})
+    return 0
+
+
+def _cmd_cpwg(args) -> int:
+    res = cpwg_z0(args.w, args.g, args.h, args.er)
+    _print_json(
+        {
+            "input": {"w_mm": args.w, "g_mm": args.g, "h_mm": args.h, "er": args.er},
+            "primary": res.as_dict(),
+        }
+    )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# 反解
+# ---------------------------------------------------------------------------
+
+
 def _cmd_solve(args) -> int:
     if args.type == "microstrip":
         res = solve_width_microstrip(
-            args.target,
-            h=args.h,
-            t=args.t,
-            er=args.er,
-            w_min=args.w_min,
-            w_max=args.w_max,
-            model=args.model,
+            args.target, h=args.h, t=args.t, er=args.er,
+            w_min=args.w_min, w_max=args.w_max, model=args.model,
         )
     else:
         res = solve_width_stripline(
-            args.target,
-            b=args.b,
-            t=args.t,
-            er=args.er,
-            w_min=args.w_min,
-            w_max=args.w_max,
+            args.target, b=args.b, t=args.t, er=args.er,
+            w_min=args.w_min, w_max=args.w_max,
         )
     _print_json(res.as_dict())
     return 0 if res.feasible else 2
 
 
-def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
-        prog="imp", description="叠层与受控阻抗计算（mm / Ω）"
+# ---------------------------------------------------------------------------
+# 叠层库
+# ---------------------------------------------------------------------------
+
+
+def _cmd_stackup(args) -> int:
+    if args.action == "list":
+        rows = [
+            {
+                "code": s.code,
+                "layers": s.layer_count,
+                "finished_thickness_mm": s.finished_thickness_mm,
+                "computed_total_mm": round(s.total_thickness_mm, 3),
+                "note": s.note,
+            }
+            for s in ALL_STACKUPS
+        ]
+        _print_json({"count": len(rows), "stackups": rows})
+        return 0
+
+    su = find_stackup(args.code)
+    if su is None:
+        print(f"未找到叠层 {args.code}。可用: {[s.code for s in ALL_STACKUPS]}", file=sys.stderr)
+        return 1
+    _print_json(
+        {
+            "code": su.code,
+            "layers": su.layer_count,
+            "finished_thickness_mm": su.finished_thickness_mm,
+            "computed_total_mm": round(su.total_thickness_mm, 3),
+            "source": su.source,
+            "note": su.note,
+            "stack": su.describe(),
+        }
     )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# 规划
+# ---------------------------------------------------------------------------
+
+
+def _cmd_plan(args) -> int:
+    plans = plan_single_ended(
+        args.target,
+        layer_count=args.layers,
+        structure=args.structure,
+        w_min=args.w_min,
+        w_max=args.w_max,
+        top_n=args.top,
+    )
+    report = render_report(
+        args.target, plans, args.w_min, args.w_max, args.layers, args.structure
+    )
+    if args.report:
+        out = Path(args.report)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(report, encoding="utf-8")
+        print(f"报告已写入 {out}")
+    if args.json:
+        _print_json({"summary": summarize(plans), "plans": [p.as_dict() for p in plans]})
+    else:
+        print(report)
+    return 0 if any(p.feasible for p in plans) else 2
+
+
+# ---------------------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="imp", description="叠层与受控阻抗计算（mm / Ω）")
     p.add_argument("--version", action="version", version=f"easyeda-impedance {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -95,6 +190,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--er", type=float, required=True, help="介电常数")
     s.set_defaults(func=_cmd_stripline)
 
+    c = sub.add_parser("cpw", help="纯 CPW 正解（背面无地）")
+    c.add_argument("--w", type=float, required=True)
+    c.add_argument("--g", type=float, required=True, help="两侧间隙 mm")
+    c.add_argument("--er", type=float, required=True)
+    c.set_defaults(func=_cmd_cpw)
+
+    cg = sub.add_parser("cpwg", help="CPWG 正解（带背面地）")
+    cg.add_argument("--w", type=float, required=True)
+    cg.add_argument("--g", type=float, required=True)
+    cg.add_argument("--h", type=float, required=True)
+    cg.add_argument("--er", type=float, required=True)
+    cg.set_defaults(func=_cmd_cpwg)
+
     v = sub.add_parser("solve", help="反解：给目标阻抗，算线宽")
     v.add_argument("--type", choices=["microstrip", "stripline"], required=True)
     v.add_argument("--target", type=float, required=True, help="目标阻抗 Ω")
@@ -109,16 +217,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="微带线所用的正解模型",
     )
     v.set_defaults(func=_cmd_solve)
+
+    st = sub.add_parser("stackup", help="叠层库：列出或查看结构")
+    st.add_argument("action", choices=["list", "show"])
+    st.add_argument("code", nargs="?", help="叠层编号，如 JLC04161H-7628")
+    st.set_defaults(func=_cmd_stackup)
+
+    pl = sub.add_parser("plan", help="规划：在可下单叠层里搜索达成目标阻抗的方案")
+    pl.add_argument("--target", type=float, required=True, help="目标阻抗 Ω")
+    pl.add_argument("--layers", type=int, help="限定层数（4 或 6）")
+    pl.add_argument(
+        "--structure", choices=["any", "microstrip", "stripline"], default="any"
+    )
+    pl.add_argument("--w-min", type=float, default=0.10, help="工艺最小线宽 mm")
+    pl.add_argument("--w-max", type=float, default=3.00, help="工艺最大线宽 mm")
+    pl.add_argument("--top", type=int, default=5, help="输出前 N 个方案")
+    pl.add_argument("--report", help="把 Markdown 报告写到此路径")
+    pl.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown")
+    pl.set_defaults(func=_cmd_plan)
+
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.cmd in ("microstrip", "stripline") and not hasattr(args, "w"):
-        return 1
     try:
         return args.func(args)
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         print(f"参数错误: {exc}", file=sys.stderr)
         return 1
 
