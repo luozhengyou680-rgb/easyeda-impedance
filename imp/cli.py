@@ -102,6 +102,35 @@ def _cmd_solve(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# 场解器
+# ---------------------------------------------------------------------------
+
+
+def _cmd_field(args) -> int:
+    from .field import cpw_field, diff_pair_field, microstrip_field, stripline_field
+
+    if args.type == "microstrip":
+        res = microstrip_field(args.w, args.h, args.t, args.er)
+        payload = {"structure": "microstrip", "result": res.as_dict()}
+    elif args.type == "stripline":
+        res = stripline_field(args.w, args.b, args.t, args.er)
+        payload = {"structure": "stripline", "result": res.as_dict()}
+    elif args.type == "cpw":
+        res = cpw_field(args.w, args.g, args.h, args.er, back_ground=not args.no_back_ground)
+        payload = {"structure": "cpwg" if not args.no_back_ground else "cpw", "result": res.as_dict()}
+    else:
+        res = diff_pair_field(args.type.split("_diff")[0], args.w, args.s, args.dim, args.t, args.er)
+        payload = {"structure": args.type, "result": res.as_dict()}
+
+    payload["disclaimer"] = (
+        "二维准静态有限差分解，默认网格下离散误差约 5-7%；"
+        "与解析模型互相独立，可用于交叉验证，不替代场求解器商用工具。"
+    )
+    _print_json(payload)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # 叠层库
 # ---------------------------------------------------------------------------
 
@@ -322,6 +351,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="微带线所用的正解模型",
     )
     v.set_defaults(func=_cmd_solve)
+
+    fd = sub.add_parser("field", help="二维有限差分场解（独立于解析公式的交叉验证）")
+    fd.add_argument(
+        "--type",
+        required=True,
+        choices=["microstrip", "stripline", "cpw", "microstrip_diff", "stripline_diff"],
+    )
+    fd.add_argument("--w", type=float, required=True, help="线宽 mm")
+    fd.add_argument("--h", type=float, help="介质厚度 mm")
+    fd.add_argument("--b", type=float, help="板层间距 mm（带状线）")
+    fd.add_argument("--g", type=float, help="CPW 间隙 mm")
+    fd.add_argument("--s", type=float, default=0.2, help="差分间距 mm")
+    fd.add_argument("--dim", type=float, help="差分用 h 或 b")
+    fd.add_argument("--t", type=float, default=0.035, help="铜厚 mm")
+    fd.add_argument("--er", type=float, required=True)
+    fd.add_argument("--no-back-ground", action="store_true", help="CPW 不带背面地")
+    fd.set_defaults(func=_cmd_field)
 
     st = sub.add_parser("stackup", help="叠层库：列出或查看结构")
     st.add_argument("action", choices=["list", "show"])

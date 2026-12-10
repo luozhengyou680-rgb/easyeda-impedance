@@ -31,6 +31,8 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 | **叠层规划：搜索所有叠层×信号层组合** | `imp plan` | ✅ |
 | 工艺冲突识别 + 备选方案 | `imp solve` / `imp plan` | ✅ |
 | Markdown 规划报告 | `imp plan --report` | ✅ |
+| **二维场解器（独立于公式的交叉验证）** | `imp field` | ✅ |
+| **差分阻抗（奇偶模场解，无经验系数）** | `imp field --type microstrip_diff` | ✅ |
 | **直接读运行中的 EDA 工程** | `imp eda profile / plan` | ✅ |
 | **设计规则写通道（幂等验证）** | `imp eda verify-write` | ✅ 通道可用 |
 | 差分对（弱耦合上限 + 参数化灵敏度） | `imp.diff` | ⚠️ 待场求解器验证 |
@@ -39,7 +41,7 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 
 ## 3. 安装与运行
 
-零依赖，只要有 Python 3.10+：
+只需 Python 3.10+ 与 numpy（解析路线与 CLI 不依赖 numpy，仅场解器需要）：
 
 ```bash
 git clone https://github.com/luozhengyou680-rgb/easyeda-impedance
@@ -49,6 +51,25 @@ python tests/test_reference.py      # 29 项离线对照测试
 python tests/test_mcp.py            # 10 项 MCP 协议测试
 python tests/test_eda_live.py       # 联调测试（EDA 不可用时自动 SKIP）
 ```
+
+### 两套方法互相验证
+
+解析公式给日常规划，场解器做交叉验证与差分：
+
+```bash
+python -m imp microstrip --w 0.3 --h 0.2 --t 0.035 --er 4.3     # 解析
+python -m imp field --type microstrip --w 0.3 --h 0.2 --er 4.3   # 有限差分
+python -m imp field --type microstrip_diff --w 0.2 --s 0.15 --dim 0.2 --er 4.3
+```
+
+场解器解 `∇·(ε∇φ)=0`，用能量法求电容再反推阻抗，与解析公式**没有任何共用代码**。
+两条独立路径给出相近结果，才叫验证过。
+
+差分阻抗直接用奇模/偶模两次求解得到，**不依赖任何经验耦合系数**——
+这是解析路线做不到的。
+
+精度定位：默认网格下与解析结果差 5–17%（单向偏高，加密可收窄），
+用于交叉验证，不用于定标。详见 [`docs/场解器.md`](docs/场解器.md)。
 
 ### 作为 MCP 服务器接入任意 Agent
 

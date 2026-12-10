@@ -105,6 +105,46 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "impedance_field_solve",
+        "description": (
+            "二维有限差分准静态场解，独立于解析公式。用于交叉验证解析结果。"
+            "默认网格离散误差约 5-7%，单次约 8 秒。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "structure": {"type": "string", "enum": ["microstrip", "stripline", "cpw"]},
+                "w": {"type": "number"},
+                "h": {"type": "number"},
+                "b": {"type": "number"},
+                "g": {"type": "number"},
+                "t": {"type": "number"},
+                "er": {"type": "number"},
+                "back_ground": {"type": "boolean"},
+            },
+            "required": ["structure", "w", "er"],
+        },
+    },
+    {
+        "name": "impedance_diff_pair",
+        "description": (
+            "差分对阻抗：用奇模/偶模两次场解得到 Zdiff 与 Zcommon，"
+            "不依赖任何经验耦合系数。约 15 秒。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "structure": {"type": "string", "enum": ["microstrip", "stripline"]},
+                "w": {"type": "number"},
+                "s": {"type": "number", "description": "两线间距 mm"},
+                "dim": {"type": "number", "description": "h（微带）或 b（带状线）"},
+                "t": {"type": "number"},
+                "er": {"type": "number"},
+            },
+            "required": ["structure", "w", "s", "dim", "er"],
+        },
+    },
+    {
         "name": "stackup_list",
         "description": "列出内置的嘉立创可下单叠层（编号、层数、成品板厚、备注）。",
         "inputSchema": {"type": "object", "properties": {}},
@@ -184,6 +224,34 @@ def _call_tool(name: str, args: dict) -> dict:
             res = cpwg_z0(w, float(args["g"]), float(args["h"]), er).as_dict()
         res["disclaimer"] = DISCLAIMER
         return _text(res)
+
+    if name == "impedance_field_solve":
+        from .field import cpw_field, microstrip_field, stripline_field
+
+        st = args["structure"]
+        w, er = float(args["w"]), float(args["er"])
+        t = float(args.get("t", 0.035))
+        if st == "microstrip":
+            out = microstrip_field(w, float(args["h"]), t, er).as_dict()
+        elif st == "stripline":
+            out = stripline_field(w, float(args["b"]), t, er).as_dict()
+        else:
+            out = cpw_field(
+                w, float(args["g"]), float(args["h"]), er,
+                back_ground=bool(args.get("back_ground", True)),
+            ).as_dict()
+        out["disclaimer"] = DISCLAIMER
+        return _text(out)
+
+    if name == "impedance_diff_pair":
+        from .field import diff_pair_field
+
+        out = diff_pair_field(
+            args["structure"], float(args["w"]), float(args["s"]),
+            float(args["dim"]), float(args.get("t", 0.035)), float(args["er"]),
+        ).as_dict()
+        out["disclaimer"] = DISCLAIMER
+        return _text(out)
 
     if name == "stackup_list":
         return _text(
