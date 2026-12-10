@@ -44,7 +44,9 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 ```bash
 git clone https://github.com/luozhengyou680-rgb/easyeda-impedance
 cd easyeda-impedance
-python tests/test_reference.py      # 27 项离线对照测试
+python scripts/check.py             # 一键跑全部三套测试（推荐）
+python tests/test_reference.py      # 29 项离线对照测试
+python tests/test_mcp.py            # 10 项 MCP 协议测试
 python tests/test_eda_live.py       # 联调测试（EDA 不可用时自动 SKIP）
 ```
 
