@@ -131,6 +131,30 @@ def _cmd_field(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# 工程量化
+# ---------------------------------------------------------------------------
+
+
+def _cmd_tolerance(args) -> int:
+    from .quant import tolerance_budget
+
+    b = tolerance_budget(
+        args.structure, args.w, args.dim, args.t, args.er,
+        etch_tol_mm=args.etch, allowed_z_pct=args.z_tol, model=args.model,
+    )
+    _print_json(b.as_dict())
+    return 0
+
+
+def _cmd_si(args) -> int:
+    from .quant import electrical_profile
+
+    e = electrical_profile(args.structure, args.w, args.dim, args.t, args.er, args.freq)
+    _print_json(e.as_dict())
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # 叠层库
 # ---------------------------------------------------------------------------
 
@@ -368,6 +392,26 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--er", type=float, required=True)
     fd.add_argument("--no-back-ground", action="store_true", help="CPW 不带背面地")
     fd.set_defaults(func=_cmd_field)
+
+    tol = sub.add_parser("tolerance", help="阻抗公差预算：蚀刻公差 <-> 阻抗公差")
+    tol.add_argument("--structure", choices=["microstrip", "stripline"], required=True)
+    tol.add_argument("--w", type=float, required=True, help="线宽 mm")
+    tol.add_argument("--dim", type=float, required=True, help="微带用 h，带状线用 b（mm）")
+    tol.add_argument("--t", type=float, default=0.035)
+    tol.add_argument("--er", type=float, required=True)
+    tol.add_argument("--etch", type=float, default=0.02, help="板厂蚀刻公差 mm，默认 0.02")
+    tol.add_argument("--z-tol", type=float, default=10.0, help="允许阻抗误差 %%，默认 10")
+    tol.add_argument("--model", choices=["hammerstad", "ipc2141"], default="hammerstad")
+    tol.set_defaults(func=_cmd_tolerance)
+
+    si = sub.add_parser("si", help="传播延迟 / 四分之一波长 / 趋肤深度")
+    si.add_argument("--structure", choices=["microstrip", "stripline"], required=True)
+    si.add_argument("--w", type=float, required=True)
+    si.add_argument("--dim", type=float, required=True)
+    si.add_argument("--t", type=float, default=0.035)
+    si.add_argument("--er", type=float, required=True)
+    si.add_argument("--freq", type=float, default=1.0, help="频率 GHz，默认 1")
+    si.set_defaults(func=_cmd_si)
 
     st = sub.add_parser("stackup", help="叠层库：列出或查看结构")
     st.add_argument("action", choices=["list", "show"])

@@ -17,6 +17,13 @@ from imp.elliptic import ellip_ratio
 from imp.models import microstrip_z0_hammerstad, microstrip_z0_ipc2141, stripline_z0_ipc2141
 from imp.plan import plan_single_ended
 from imp.solve import solve_width_microstrip, solve_width_stripline
+from imp.quant import (
+    electrical_profile,
+    propagation_delay_ps_per_mm,
+    quarter_wave_mm,
+    skin_depth_um,
+    tolerance_budget,
+)
 from imp.stackup import ALL_STACKUPS, signal_path
 
 PASS, FAIL = "  PASS", "  FAIL"
@@ -202,6 +209,63 @@ def main() -> int:
         "带背面地后阻抗应低于纯 CPW",
         gnd.z0 < pure.z0,
         f"CPWG {gnd.z0:.2f}Ω < CPW {pure.z0:.2f}Ω（εeff {gnd.eps_eff:.2f} > {pure.eps_eff:.2f}）",
+    )
+
+    section("E1 / 趋肤深度：1oz 铜在 1GHz 应为 2.06μm（教材约 2.1μm，容差 3%）")
+    sd = skin_depth_um(1.0)
+    check(
+        "1GHz 铜的趋肤深度",
+        abs(sd - 2.06) / 2.06 <= 0.03,
+        f"本实现 {sd:.3f}μm | 参考 2.06μm",
+    )
+    check(
+        "趋肤深度按 1/√f 缩放",
+        abs(skin_depth_um(4.0) - sd / 2.0) < 1e-6,
+        f"4GHz {skin_depth_um(4.0):.3f}μm = 1GHz/2",
+    )
+
+    section("E2 / 传播延迟：εeff=3.2 时应约 5.97 ps/mm（教材 6 ps/mm 量级，容差 2%）")
+    d = propagation_delay_ps_per_mm(3.2)
+    check("εeff=3.2 的传播延迟", abs(d - 5.967) / 5.967 <= 0.02, f"本实现 {d:.3f} ps/mm")
+    qw = quarter_wave_mm(1.0, 4.0)
+    check(
+        "1GHz、εeff=4 的四分之一波长 ≈37.5mm",
+        abs(qw - 37.47) < 0.1,
+        f"本实现 {qw:.2f}mm",
+    )
+
+    section("E3 / 公差预算自洽：反推线宽公差 × 灵敏度 = 允许阻抗误差")
+    b = tolerance_budget("microstrip", 0.3362, 0.2104, 0.035, 4.4, etch_tol_mm=0.02, allowed_z_pct=10)
+    back = abs(b.sensitivity_ohm_per_mm) * b.allowed_width_tol_mm / b.nominal_z0 * 100
+    check(
+        "反推一致性",
+        abs(back - 10.0) < 0.01,
+        f"线宽公差 {b.allowed_width_tol_mm:.4f}mm × 灵敏度 {abs(b.sensitivity_ohm_per_mm):.2f}Ω/mm "
+        f"-> {back:.4f}%（应为 10%）",
+    )
+    check(
+        "灵敏度必须为负（线宽增大，阻抗下降）",
+        b.sensitivity_ohm_per_mm < 0,
+        f"{b.sensitivity_ohm_per_mm:.2f} Ω/mm",
+    )
+    check(
+        "蚀刻 ±0.02mm 引起的阻抗漂移应为 ±3% 量级",
+        2.0 <= b.z0_spread_pct <= 4.0,
+        f"±{b.z0_spread_pct:.2f}%（{b.z0_spread_ohm:.2f}Ω）",
+    )
+
+    section("E4 / 电学画像：同一结构的延迟应与 EPS_eff 自洽")
+    e = electrical_profile("microstrip", 0.3362, 0.2104, 0.035, 4.4, 5.0)
+    expect = propagation_delay_ps_per_mm(e.eps_eff)
+    check(
+        "画像中的延迟与公式自洽",
+        abs(e.delay_ps_per_mm - expect) < 1e-9,
+        f"{e.delay_ps_per_mm:.3f} ps/mm",
+    )
+    check(
+        "5GHz 时趋肤深度已小于 1oz 铜厚",
+        e.skin_depth_um < e.copper_thickness_um,
+        f"{e.skin_depth_um:.3f}μm < {e.copper_thickness_um:.1f}μm",
     )
 
     print()

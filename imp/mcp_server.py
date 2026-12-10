@@ -145,6 +145,41 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "impedance_tolerance",
+        "description": (
+            "阻抗公差预算：由板厂蚀刻公差推算阻抗漂移，或由允许阻抗误差反推可接受的线宽公差。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "structure": {"type": "string", "enum": ["microstrip", "stripline"]},
+                "w": {"type": "number"},
+                "dim": {"type": "number", "description": "微带用 h，带状线用 b"},
+                "t": {"type": "number"},
+                "er": {"type": "number"},
+                "etch_tol_mm": {"type": "number", "description": "蚀刻公差 mm，默认 0.02"},
+                "allowed_z_pct": {"type": "number", "description": "允许阻抗误差 %，默认 10"},
+            },
+            "required": ["structure", "w", "dim", "er"],
+        },
+    },
+    {
+        "name": "si_profile",
+        "description": "传播延迟、四分之一波长、趋肤深度（给定阻抗结构的电学画像）。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "structure": {"type": "string", "enum": ["microstrip", "stripline"]},
+                "w": {"type": "number"},
+                "dim": {"type": "number"},
+                "t": {"type": "number"},
+                "er": {"type": "number"},
+                "freq_ghz": {"type": "number", "description": "频率 GHz，默认 1"},
+            },
+            "required": ["structure", "w", "dim", "er"],
+        },
+    },
+    {
         "name": "stackup_list",
         "description": "列出内置的嘉立创可下单叠层（编号、层数、成品板厚、备注）。",
         "inputSchema": {"type": "object", "properties": {}},
@@ -249,6 +284,29 @@ def _call_tool(name: str, args: dict) -> dict:
         out = diff_pair_field(
             args["structure"], float(args["w"]), float(args["s"]),
             float(args["dim"]), float(args.get("t", 0.035)), float(args["er"]),
+        ).as_dict()
+        out["disclaimer"] = DISCLAIMER
+        return _text(out)
+
+    if name == "impedance_tolerance":
+        from .quant import tolerance_budget
+
+        out = tolerance_budget(
+            args["structure"], float(args["w"]), float(args["dim"]),
+            float(args.get("t", 0.035)), float(args["er"]),
+            etch_tol_mm=float(args.get("etch_tol_mm", 0.02)),
+            allowed_z_pct=float(args.get("allowed_z_pct", 10.0)),
+        ).as_dict()
+        out["disclaimer"] = DISCLAIMER
+        return _text(out)
+
+    if name == "si_profile":
+        from .quant import electrical_profile
+
+        out = electrical_profile(
+            args["structure"], float(args["w"]), float(args["dim"]),
+            float(args.get("t", 0.035)), float(args["er"]),
+            float(args.get("freq_ghz", 1.0)),
         ).as_dict()
         out["disclaimer"] = DISCLAIMER
         return _text(out)

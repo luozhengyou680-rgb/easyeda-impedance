@@ -31,6 +31,8 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 | **叠层规划：搜索所有叠层×信号层组合** | `imp plan` | ✅ |
 | 工艺冲突识别 + 备选方案 | `imp solve` / `imp plan` | ✅ |
 | Markdown 规划报告 | `imp plan --report` | ✅ |
+| **阻抗公差预算（蚀刻 ↔ 阻抗双向换算）** | `imp tolerance` | ✅ |
+| **延迟 / 四分之一波长 / 趋肤深度** | `imp si` | ✅ |
 | **二维场解器（独立于公式的交叉验证）** | `imp field` | ✅ |
 | **差分阻抗（奇偶模场解，无经验系数）** | `imp field --type microstrip_diff` | ✅ |
 | **直接读运行中的 EDA 工程** | `imp eda profile / plan` | ✅ |
@@ -51,6 +53,32 @@ python tests/test_reference.py      # 29 项离线对照测试
 python tests/test_mcp.py            # 10 项 MCP 协议测试
 python tests/test_eda_live.py       # 联调测试（EDA 不可用时自动 SKIP）
 ```
+
+### 回答工程师真正会问的下一个问题
+
+"线宽 0.336mm 达成 50Ω"只回答了半句。板厂蚀刻公差 ±0.02mm 会漂多少？
+
+```bash
+python -m imp tolerance --structure microstrip --w 0.3362 --dim 0.2104 --er 4.4 --etch 0.02 --z-tol 10
+```
+
+```
+灵敏度 -74.63 Ω/mm  ->  蚀刻 ±0.02mm 引起阻抗 ±2.99%（±1.49Ω）
+若只要 50Ω±10%，允许线宽公差 ±0.067mm
+结论：板厂蚀刻公差可满足阻抗要求
+```
+
+再往下还有传播特性：
+
+```bash
+python -m imp si --structure microstrip --w 0.3362 --dim 0.2104 --er 4.4 --freq 5
+```
+
+```
+延迟 6.088 ps/mm  5GHz 四分之一波长 8.21mm  趋肤深度 0.923μm（已小于 1oz 铜厚 35μm）
+```
+
+这三个量都由标准公式给出，不依赖拟合参数，第三方拿计算器就能复核。
 
 ### 两套方法互相验证
 
