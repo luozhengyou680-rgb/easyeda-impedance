@@ -154,6 +154,28 @@ def main() -> int:
         f"W={t1[0].width_mm:.3f}mm（真实工程 7628 叠层用 0.37mm）" if t1 else "无结果",
     )
 
+    section(
+        "B4b / 与嘉立创官方推荐线宽对照：7628 叠层 50Ω 外层推荐 0.3493mm"
+        "（来源 lceda 叠层表 PDF，2026-12-10）"
+    )
+    jlc_w = 0.3493
+    ours = t1[0].width_mm if t1 else None
+    if ours:
+        dev = (ours - jlc_w) / jlc_w * 100
+        check(
+            "规划线宽与官方推荐相差 <10%",
+            abs(dev) <= 10.0,
+            f"本实现 {ours:.4f}mm | 官方 {jlc_w}mm | 偏差 {dev:+.2f}%",
+        )
+        check(
+            "本实现应比官方**更窄**（因未计入阻焊层）",
+            dev < 0,
+            f"偏差 {dev:+.2f}%：阻焊会使阻抗下降，厂商用更宽的线补偿，"
+            f"本实现未建模阻焊，故线宽偏窄，方向符合物理预期",
+        )
+    else:
+        check("规划结果存在", False, "t1 为空")
+
     section("B5 / 案例 T2：六层板 100Ω 差分的单端目标换算 + 带状线可规划")
     d = suggest_single_ended_target(100.0, 0.0)
     check(
