@@ -35,7 +35,7 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 | **设计规则写通道（幂等验证）** | `imp eda verify-write` | ✅ 通道可用 |
 | 差分对（弱耦合上限 + 参数化灵敏度） | `imp.diff` | ⚠️ 待场求解器验证 |
 | 叠层写回工程 | — | ⛔ 需 EDA v4.2（当前 4.1.126 不支持） |
-| MCP 接入 | — | ⬜ M5 |
+| **MCP 服务器（stdio，6 个工具）** | `python -m imp.mcp_server` | ✅ |
 
 ## 3. 安装与运行
 
@@ -47,6 +47,30 @@ cd easyeda-impedance
 python tests/test_reference.py      # 27 项离线对照测试
 python tests/test_eda_live.py       # 联调测试（EDA 不可用时自动 SKIP）
 ```
+
+### 作为 MCP 服务器接入任意 Agent
+
+```bash
+python -m imp.mcp_server     # stdio 上的 JSON-RPC
+```
+
+客户端配置（Claude Desktop / Claude Code / Cursor 等）：
+
+```json
+{
+  "mcpServers": {
+    "easyeda-impedance": {
+      "command": "python",
+      "args": ["-m", "imp.mcp_server"],
+      "cwd": "<仓库根目录>"
+    }
+  }
+}
+```
+
+暴露 6 个工具：`impedance_plan`、`impedance_solve_width`、`impedance_forward`、
+`stackup_list`、`stackup_show`、`eda_profile`。
+每个返回都带免责声明——工具替模型守住"不许声称合格"这条线。
 
 ### 接上嘉立创EDA（可选）
 
