@@ -18,6 +18,7 @@ SUITES = [
     ("离线对照测试", "tests/test_reference.py", False),
     ("MCP 协议测试", "tests/test_mcp.py", False),
     ("材料与损耗测试", "tests/test_materials_loss.py", False),
+    ("一键安装器测试", "tests/test_install.py", False),
     ("场解器测试（较慢）", "tests/test_field.py", False),
     ("EDA 联调测试", "tests/test_eda_live.py", True),
 ]

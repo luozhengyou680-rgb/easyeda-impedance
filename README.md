@@ -6,6 +6,35 @@
 
 ---
 
+## 0. 30 秒接入 AI（不需要懂代码）
+
+> 不用懂 Python，不用手改 JSON，不用手动拷 skill。
+
+```bash
+git clone https://github.com/luozhengyou680-rgb/easyeda-impedance
+cd easyeda-impedance
+python install.py
+```
+
+脚本会自动做完四件事，并且**自己验证能不能用**：
+
+1. 找到本机已装的 AI 客户端（WorkBuddy / Cursor / Claude Desktop）并写入 MCP 配置，**绝对路径 + PYTHONPATH**，不依赖工作目录；
+2. 把 skill 装到 `~/.workbuddy/skills/easyeda-impedance`，并在里面写明仓库位置；
+3. 修改任何配置前先备份成 `mcp.json.bak-<时间戳>`，不碰其他 MCP 条目；原 JSON 损坏时直接报错、不覆盖；
+4. 起一个真实的 MCP 子进程跑 `initialize` + `tools/list`，返回 10 个工具才算成功。
+
+装完重启 AI 客户端，直接说一句「帮我规划 4 层板 50Ω 微带线」就行。
+
+```bash
+python install.py --dry-run    # 只看会改什么
+python install.py --check      # 查安装状态 + 真实握手
+python install.py --uninstall  # 一键干净卸载
+```
+
+不装 skill、只配 MCP：加 `--no-skill`。
+
+---
+
 ## 1. 为什么做这个
 
 嘉立创EDA 的 AI 生成能力已经很强了（从需求到原理图、布局、布线、DRC 都有成熟开源方案），但有一件事**目前所有方案都明确做不到**：
@@ -41,7 +70,8 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 | **设计规则写通道（幂等验证）** | `imp eda verify-write` | ✅ 通道可用 |
 | 差分对（弱耦合上限 + 参数化灵敏度） | `imp.diff` | ⚠️ 待场求解器验证 |
 | 叠层写回工程 | — | ⛔ 需 EDA v4.2（当前 4.1.126 不支持） |
-| **MCP 服务器（stdio，6 个工具）** | `python -m imp.mcp_server` | ✅ |
+| **MCP 服务器（stdio，10 个工具）** | `python -m imp.mcp_server` | ✅ |
+| **一键接入 AI 客户端（安装 + 自检 + 卸载）** | `python install.py` | ✅ |
 
 ## 3. 安装与运行
 
@@ -121,8 +151,9 @@ python -m imp.mcp_server     # stdio 上的 JSON-RPC
 }
 ```
 
-暴露 6 个工具：`impedance_plan`、`impedance_solve_width`、`impedance_forward`、
-`stackup_list`、`stackup_show`、`eda_profile`。
+暴露 10 个工具：`impedance_plan`、`impedance_solve_width`、`impedance_forward`、
+`impedance_field_solve`、`impedance_diff_pair`、`impedance_tolerance`、
+`si_profile`、`stackup_list`、`stackup_show`、`eda_profile`。
 每个返回都带免责声明——工具替模型守住"不许声称合格"这条线。
 
 ### 接上嘉立创EDA（可选）
