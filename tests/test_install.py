@@ -101,9 +101,35 @@ def main() -> int:
         check("skill 重复安装 -> unchanged", inst.install_skill(skill_dir) == "unchanged")
         check("skill_installed 判定为真", inst.skill_installed(skill_dir) is True)
 
+    # eda-agent 条目
+    eda = inst.build_eda_agent_entry()
+    check("eda-agent entry 选 easyeda 后端", eda["env"]["EDA_AGENT_BACKEND"] == "easyeda")
+    check("eda-agent entry PYTHONPATH 指向 vendor src",
+          eda["env"]["PYTHONPATH"] == str(inst.EDA_AGENT_SRC) and inst.EDA_AGENT_SRC.exists())
+    check("eda-agent entry 带 --no-dashboard", "--no-dashboard" in eda["args"])
+    with tempfile.TemporaryDirectory() as td:
+        cfg = Path(td) / "m.json"
+        inst.merge_config(cfg, eda, name=inst.EDA_AGENT_NAME)
+        inst.merge_config(cfg, entry, name=inst.NAME)
+        d = json.loads(cfg.read_text(encoding="utf-8"))
+        check("两个条目可共存于同一配置",
+              set(d["mcpServers"]) == {inst.NAME, inst.EDA_AGENT_NAME})
+        check("config_has_entry 按名字区分",
+              inst.config_has_entry(cfg, inst.NAME) and inst.config_has_entry(cfg, inst.EDA_AGENT_NAME))
+        inst.remove_from_config(cfg, name=inst.EDA_AGENT_NAME)
+        d2 = json.loads(cfg.read_text(encoding="utf-8"))
+        check("按名字卸载只删指定条目", list(d2["mcpServers"]) == [inst.NAME])
+
     # 真实握手
     ok, detail = inst.probe_server(inst.build_entry(sys.executable))
     check("MCP 子进程 initialize + tools/list 通过", ok, detail)
+
+    missing = inst.eda_agent_missing_deps()
+    if missing:
+        print(f"  SKIP  eda-agent 握手：缺少依赖 {missing}")
+    else:
+        ok2, detail2 = inst.probe_server(inst.build_eda_agent_entry(), timeout=90.0)
+        check("eda-agent MCP 子进程握手通过且工具 > 250", ok2 and "310" in detail2, detail2)
 
     print()
     if failures:

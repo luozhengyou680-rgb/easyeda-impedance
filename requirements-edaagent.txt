@@ -1,0 +1,14 @@
+# eda-agent (vendored, Apache-2.0) 运行依赖 — 与 vendor/eda-agent/pyproject.toml 一致
+mcp>=1.0.0,<2
+anyio>=4.0,<5
+pydantic>=2.0,<3
+psutil>=5.9.0,<8
+pywin32>=306; sys_platform == "win32"
+Pillow>=10,<14; sys_platform == "win32"
+comtypes>=1.2,<2; sys_platform == "win32"
+networkx>=3.0,<4
+numpy>=1.24,<3
+scipy>=1.10,<2
+pypdf>=4,<7
+pypdfium2>=4,<6
+xlrd>=2.0,<3
