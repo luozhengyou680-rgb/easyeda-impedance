@@ -124,3 +124,16 @@ python -m imp stackup show JLC04161H-7628
 - 不画线、不改工程拓扑（那是 EDA 自动化方案的事）
 - 不做自动布线
 - 不替代板厂阻抗测试报告
+
+## MCP 扩展工具速查（34 个工具）
+
+除了 `impedance_*` 基础 6 个工具外，下面这些可以直接回答工程师的追问：
+
+- 叠层：`stackup_search`（按层数/板厚/关键字筛）、`stackup_signal_map`（每层信号参数+可达阻抗范围）、
+  `stackup_plan`（单套叠层逐层解）、`stackup_compare`（多套对照）、`stackup_audit`（对称性/厚度/铜厚审计）
+- 材料：`material_list` / `material_show` / `material_advice`（按频率判定够不够用）/ `material_compare`
+- 损耗与 SI：`loss_estimate`、`bandwidth_risetime`、`reflection_vswr`、`termination_advice`、
+  `length_matching`、`layer_delay_table`
+- DFM：`current_capacity`（IPC-2221 载流）、`etch_profile`（蚀刻梯形）、`aspect_ratio`、
+  `unit_convert`、`copper_thickness`
+- 报告：`report_markdown`（可复核 Markdown）

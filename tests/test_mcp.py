@@ -95,6 +95,12 @@ def main() -> int:
         r = c.send("tools/list")
         tools = (r or {}).get("result", {}).get("tools", [])
         names = {t["name"] for t in tools}
+        from imp.mcp_server import TOOLS as ALL_TOOLS
+        check(
+            f"tools/list 工具总数与实际注册一致（{len(ALL_TOOLS)}）",
+            len(tools) == len(ALL_TOOLS),
+            f"实际 {len(tools)}",
+        )
         expected = {
             "impedance_plan",
             "impedance_solve_width",

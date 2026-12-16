@@ -36,6 +36,7 @@ from .models import microstrip_z0_hammerstad, stripline_z0_ipc2141
 from .plan import plan_single_ended
 from .solve import solve_width_microstrip, solve_width_stripline
 from .stackup import ALL_STACKUPS, find_stackup
+from .mcp_extra import EXTRA_TOOLS, call_extra
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "easyeda-impedance", "version": __version__}
@@ -203,6 +204,9 @@ TOOLS: list[dict[str, Any]] = [
     },
 ]
 
+# 扩展工具（叠层深查 / 材料 / SI / DFM / 报告），见 mcp_extra.py
+TOOLS.extend(EXTRA_TOOLS)
+
 
 def _text(payload: Any) -> dict:
     return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]}
@@ -339,6 +343,10 @@ def _call_tool(name: str, args: dict) -> dict:
             return _text(bridge.profile().as_dict())
         except EdaUnavailable as exc:
             return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
+
+    extra = call_extra(name, args)
+    if extra is not None:
+        return extra
 
     return {"content": [{"type": "text", "text": f"未知工具: {name}"}], "isError": True}
 
