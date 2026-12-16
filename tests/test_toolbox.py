@@ -134,7 +134,7 @@ def main() -> int:
     print("H6 / MCP 扩展工具注册与分发")
     print("=" * 90)
     names = [t["name"] for t in TOOLS]
-    check("工具总数 34", len(TOOLS) == 34, f"{len(TOOLS)}")
+    check("工具总数 334（34 工具组 + 300 计算器）", len(TOOLS) == 334, f"{len(TOOLS)}")
     check("工具名唯一", len(names) == len(set(names)))
     check("所有工具都有描述与 inputSchema",
           all(t.get("description") and t["inputSchema"].get("type") == "object" for t in TOOLS))

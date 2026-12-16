@@ -38,6 +38,13 @@ from .solve import solve_width_microstrip, solve_width_stripline
 from .stackup import ALL_STACKUPS, find_stackup
 from .mcp_extra import EXTRA_TOOLS, call_extra
 
+# 原创计算工具箱：300 个确定性计算工具（导入即注册）
+from . import calc_conv as _c1  # noqa: F401
+from . import calc_rf as _c2    # noqa: F401
+from . import calc_power as _c3  # noqa: F401
+from . import calc_pcb as _c4   # noqa: F401
+from .calclib import call_calc, mcp_tools as _calc_tools
+
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "easyeda-impedance", "version": __version__}
 
@@ -206,6 +213,8 @@ TOOLS: list[dict[str, Any]] = [
 
 # 扩展工具（叠层深查 / 材料 / SI / DFM / 报告），见 mcp_extra.py
 TOOLS.extend(EXTRA_TOOLS)
+# 原创计算工具 300 个，见 imp/calc_*.py
+TOOLS.extend(_calc_tools())
 
 
 def _text(payload: Any) -> dict:
@@ -347,6 +356,10 @@ def _call_tool(name: str, args: dict) -> dict:
     extra = call_extra(name, args)
     if extra is not None:
         return extra
+
+    calc = call_calc(name, args)
+    if calc is not None:
+        return calc
 
     return {"content": [{"type": "text", "text": f"未知工具: {name}"}], "isError": True}
 

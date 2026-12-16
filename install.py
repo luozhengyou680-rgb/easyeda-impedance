@@ -561,7 +561,7 @@ def run_install(
     print()
     print("下一步：")
     print("  1. 重启 AI 客户端（WorkBuddy / Cursor / Claude Desktop）。")
-    print("  2. 本仓库的 34 个阻抗/叠层工具直接可用，例如：帮我规划 4 层板 50Ω 微带线。")
+    print("  2. 本仓库的 334 个原创工具直接可用（34 个阻抗/叠层工具组 + 300 个计算器），例如：帮我规划 4 层板 50Ω 微带线。")
     print("  3. 要用 eda-agent 的 310 个 EasyEDA 操作工具，还需一次性导入扩展：")
     print(f"     EasyEDA Pro → 设置 → 扩展 → 导入 {EDA_AGENT_EXT / 'eda-agent-bridge.eext'}")
     print("     并在 设置 → 扩展 → 允许扩展外部交互 打开后，切到 PCB 或原理图页。")

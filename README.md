@@ -19,18 +19,18 @@ python install.py
 脚本会自动做完下面这些事，并且**自己验证能不能用**：
 
 1. 找到本机已装的 AI 客户端（WorkBuddy / Cursor / Claude Desktop），写入两个 MCP 服务器：
-   - `easyeda-impedance`：本仓库原创，**34 个**阻抗/叠层/材料/SI/DFM 工具；
+   - `easyeda-impedance`：本仓库原创，**334 个**工具 = 34 个阻抗/叠层/材料/SI/DFM 工具组 + **300 个确定性计算器**（电平/射频/无源/电源/热/数字/噪声/元件编码/DFM/传输线/叠层/机械）；
    - `eda-agent-easyeda`：随仓库收录的 [eda-agent](https://github.com/salitronic/eda-agent)（Apache-2.0）的 EasyEDA 后端，**310 个**工具，能直接读原理图/PCB、放置器件、走线、跑 DRC/ERC、导出 Gerber/BOM/坐标文件。
    - 两个都按**绝对路径 + PYTHONPATH** 写入，不依赖工作目录；
 2. 缺依赖时执行 `pip install -r requirements-edaagent.txt`（约 1–3 分钟，仅首次）；
 3. 把 skill 装到 `~/.workbuddy/skills/easyeda-impedance`，并在里面写明仓库位置；
 4. 构建 eda-agent 的 EasyEDA 桥接扩展 `vendor/eda-agent/extensions/easyeda/eda-agent-bridge.eext`；
 5. 修改任何配置前先备份成 `mcp.json.bak-<时间戳>`，不碰其他 MCP 条目；原 JSON 损坏时直接报错、不覆盖；
-6. 起真实 MCP 子进程跑 `initialize` + `tools/list`，**34 + 310 = 344 个工具**都返回才算成功。
+6. 起真实 MCP 子进程跑 `initialize` + `tools/list`，**334 + 310 = 644 个工具**都返回才算成功。
 
 装完重启 AI 客户端：
 
-- 只说「帮我规划 4 层板 50Ω 微带线」→ 走 `easyeda-impedance` 的 34 个原创工具；
+- 只说「帮我规划 4 层板 50Ω 微带线」→ 走 `easyeda-impedance` 的 334 个原创工具；
 - 要 AI **全程操作 EasyEDA**（读工程、改原理图/PCB、DRC、导出）→ 还需一次性做两件事：
   1. EasyEDA Pro → 设置 → 扩展 → 导入 `vendor/eda-agent/extensions/easyeda/eda-agent-bridge.eext`（由 `install.py` 自动构建）；
   2. 设置 → 扩展 → 允许扩展外部交互，然后切到 PCB 或原理图标签页，扩展会自动连上 `eda-agent-easyeda`。
@@ -46,7 +46,7 @@ python install.py --uninstall    # 一键干净卸载（两个 MCP 条目 + skil
 > **第三方声明**：`vendor/eda-agent/` 为 salitronic/eda-agent 的源码快照（Apache-2.0，
 > 上游提交 `579e301`），版权归原作者 George Saliba，`LICENSE`/`NOTICE` 原样保留，
 > 改动与收录范围见 [`vendor/eda-agent/FORK-NOTICE.md`](vendor/eda-agent/FORK-NOTICE.md)。
-> 本仓库原创部分是 `imp/` 下的 34 个工具的叠层/阻抗/材料/SI/DFM 计算。
+> 本仓库原创部分是 `imp/` 下的 334 个工具（34 个工具组 + 300 个确定性计算器）。
 
 ---
 
@@ -85,7 +85,8 @@ USB、以太网、DDR、RF 对阻抗有硬要求，而阻抗由叠层与线宽�
 | **设计规则写通道（幂等验证）** | `imp eda verify-write` | ✅ 通道可用 |
 | 差分对（弱耦合上限 + 参数化灵敏度） | `imp.diff` | ⚠️ 待场求解器验证 |
 | 叠层写回工程 | — | ⛔ 需 EDA v4.2（当前 4.1.126 不支持） |
-| **MCP 服务器（stdio，34 个工具，6 组）** | `python -m imp.mcp_server` | ✅ |
+| **MCP 服务器（stdio，334 个工具：34 工具组 + 300 计算器）** | `python -m imp.mcp_server` | ✅ |
+| **300 个原创确定性计算器（13 类，全部带断言测试）** | `imp/calc_*.py` | ✅ |
 | **叠层深查（筛选/逐层信号图/单层规划/对比/对称审计）** | `imp.stackup` 工具组 | ✅ |
 | **材料对比（同目标下线宽/损耗/延迟）** | `material_compare` | ✅ |
 | **SI/DFM 换算（载流/端接/VSWR/等长/蚀刻/纵横比）** | `current_capacity` 等 | ✅ |
@@ -171,7 +172,7 @@ python -m imp.mcp_server     # stdio 上的 JSON-RPC
 }
 ```
 
-暴露 **34 个工具**，按用途分 6 组：
+暴露 **334 个工具**：34 个工具组（6 组）+ 300 个原创确定性计算器。
 
 - **阻抗计算（6）**：`impedance_plan`、`impedance_solve_width`、`impedance_forward`、
   `impedance_field_solve`、`impedance_diff_pair`、`impedance_tolerance`
@@ -185,6 +186,30 @@ python -m imp.mcp_server     # stdio 上的 JSON-RPC
 - **报告与 EDA（3）**：`report_markdown`、`eda_profile`、`eda_list_projects`
 
 每个返回都带免责声明——工具替模型守住"不许声称合格"这条线。
+
+### 300 个原创计算器（按前缀查）
+
+| 前缀 | 数量 | 内容 |
+|---|---|---|
+| `conv_` | 41 | dBm/mW/W、dBμV/dBmV、dB/VSWR/比值、奈培、正弦波幅度、温度、长度/面积/ppm |
+| `rf_` | 40 | VSWR/Γ/回波损耗互换、L/Pi/T 匹配与衰减器、1/4 波长变换器、谐振、Butterworth/Chebyshev 阶数、RLC 阻抗、ESR/SRF |
+| `pass_` | 42 | 阻容感串并联、分压、RC/RL 暂态（τ、10–90%、相位、储能）、LED/稳压管限流、电阻温漂 |
+| `pwr_` | 35 | LDO/Buck/Boost 功耗与占空比、电感纹波、MOSFET 损耗/栅极功耗/Rds 温漂、反馈分压、电池续航/串并联、LED 串、能量 |
+| `th_` | 16 | 结温/允许功耗/散热器热阻、导热/铜平面/过孔热阻、对流、串并联热阻、热时间常数 |
+| `dig_` | 21 | UART 分频误差、I2C 上拉上下限、时序余量、PWM、ADC LSB/SNR/ENOB/采样时间、CAN 位时间、时钟漂移 |
+| `sig_` | 14 | 热噪声电压/密度/底、SNR/NF、波形有效值、噪声 RSS 叠加、上升时间合成、相位↔延迟 |
+| `comp_` | 25 | E6/E12/E24/E48/E96 及最近值、色环/SMD/电容/电感码解码、AWG 直径/面积/电阻、贴片封装、晶体负载电容、NTC、接口阻抗目标 |
+| `dfm_` | 20 | 拼板排布/利用率、环宽、孔距、阻焊桥、钢网面积比/开孔/锡膏量、纵横比、过孔数、板长宽比 |
+| `tl_` | 30 | 单位长度 L/C、εeff↔延迟↔速度、波长、Zdiff↔Zse、阶跃反射、微带/带状线灵敏度与 16 工艺角、平面电容、CPW |
+| `stack_` | 10 | 叠层铜/介质总厚与占比、oz 列表、对称性、最薄/最厚介质、按层数计数、极值、分组清单 |
+| `mech_` / `mat_` | 4 | 板重、螺钉过孔参考、材料 Dk@f 与选材建议 |
+
+设计取舍：
+- **每个计算器一行注册**（`imp/calclib.py` 自动生成 schema），304 行注册代码 = 300 个工具，不做模板复制。
+- **不塞假公式**：参数越界/除零直接抛 `ValueError`，MCP 返回 `isError`，不静默给一个编出来的数。
+- 测试 `tests/test_calc_suite.py` **54 项**：300/300 自动样例全调用 + 每个大类的代表公式对已知值（如 30dBm=1000mW、AWG24≈0.51mm、1µH+1nF=5.03MHz、热噪声 4.07µV 等）。
+
+
 
 ### 接上嘉立创EDA（可选）
 
