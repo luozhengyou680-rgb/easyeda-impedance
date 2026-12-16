@@ -45,6 +45,12 @@ from . import calc_power as _c3  # noqa: F401
 from . import calc_pcb as _c4   # noqa: F401
 from .calclib import call_calc, mcp_tools as _calc_tools
 
+# EDA 实际操作工具 300 个（act_*，通过桥接在编辑器内执行）
+from . import ops_pcb as _o1    # noqa: F401
+from . import ops_sch as _o2    # noqa: F401
+from . import ops_doc as _o3    # noqa: F401
+from .opslib import call_op as _call_op, mcp_tools as _op_tools
+
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "easyeda-impedance", "version": __version__}
 
@@ -215,6 +221,8 @@ TOOLS: list[dict[str, Any]] = [
 TOOLS.extend(EXTRA_TOOLS)
 # 原创计算工具 300 个，见 imp/calc_*.py
 TOOLS.extend(_calc_tools())
+# 原创 EDA 实际操作 300 个（act_*），见 imp/ops_*.py
+TOOLS.extend(_op_tools())
 
 
 def _text(payload: Any) -> dict:
@@ -360,6 +368,10 @@ def _call_tool(name: str, args: dict) -> dict:
     calc = call_calc(name, args)
     if calc is not None:
         return calc
+
+    action = _call_op(name, args)
+    if action is not None:
+        return action
 
     return {"content": [{"type": "text", "text": f"未知工具: {name}"}], "isError": True}
 

@@ -88,7 +88,7 @@ def main() -> int:
     print("I1 / 计数、命名与 schema")
     print("=" * 90)
     check("原创计算工具恰好 300 个", len(REG) == 300, f"{len(REG)}")
-    check("MCP 工具总数 334（34 工具组 + 300 计算）", len(TOOLS) == 334, f"{len(TOOLS)}")
+    check("MCP 工具总数 634（34 工具组 + 300 计算 + 300 操作）", len(TOOLS) == 634, f"{len(TOOLS)}")
     names = [t["name"] for t in TOOLS]
     check("全部 MCP 工具名唯一", len(names) == len(set(names)))
     prefixes = {"conv", "rf", "pass", "pwr", "th", "dig", "sig", "comp", "dfm", "tl", "stack", "mech", "mat"}
@@ -97,7 +97,7 @@ def main() -> int:
     check("每个计算工具有 function 与工具级 schema",
           all(t.description and t.schema["type"] == "object" for t in REG.values()))
     calc_names = set(REG)
-    base_names = set(names) - calc_names
+    base_names = {n for n in names if not n.startswith("act_")} - calc_names
     check("计算工具与 34 个工具组无重名", not (calc_names & base_names))
     check("34 个工具组仍在", len(base_names) == 34, f"{len(base_names)}")
 
